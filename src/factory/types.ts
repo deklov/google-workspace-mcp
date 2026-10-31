@@ -9,13 +9,20 @@ import type { HandlerResponse } from '../server/formatting/markdown.js';
 
 /** Parameter definition in the manifest. */
 export interface ParamDef {
-  type: 'string' | 'number' | 'boolean';
+  type: 'string' | 'number' | 'boolean' | 'array';
   description: string;
   required?: boolean;
   default?: string | number | boolean;
   max?: number;
-  /** Maps this param name to a different key in the gws --params JSON. */
+  /**
+   * Maps this param name to a different key in the gws --params JSON, or,
+   * for body params, a dotted path in the --json body (e.g. "properties.title").
+   */
   maps_to?: string;
+  /** Where the value goes: 'params' (default, --params) or 'body' (--json request body). */
+  in?: 'params' | 'body';
+  /** For array params: the JSON Schema of each item (default: object). */
+  items?: Record<string, unknown>;
   enum?: string[];
 }
 

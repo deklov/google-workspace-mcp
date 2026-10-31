@@ -100,7 +100,7 @@ export function generateSchema(service: ServiceDef): GeneratedToolSchema {
     .join(' | ');
 
   // Collect all unique params across operations
-  const allParams: Record<string, { type: string; description: string; enum?: string[] }> = {};
+  const allParams: Record<string, Record<string, unknown>> = {};
   for (const op of Object.values(service.operations)) {
     if (!op.params) continue;
     for (const [paramName, paramDef] of Object.entries(op.params)) {
@@ -109,6 +109,7 @@ export function generateSchema(service: ServiceDef): GeneratedToolSchema {
           type: paramDef.type,
           description: paramDef.description,
           ...(paramDef.enum ? { enum: paramDef.enum } : {}),
+          ...(paramDef.type === 'array' ? { items: paramDef.items ?? { type: 'object' } } : {}),
         };
       }
     }
@@ -127,7 +128,7 @@ export function generateSchema(service: ServiceDef): GeneratedToolSchema {
   }
 
   for (const [name, def] of Object.entries(allParams)) {
-    properties[name] = { type: def.type, description: def.description, ...(def.enum ? { enum: def.enum } : {}) };
+    properties[name] = def;
   }
 
   const required = service.requires_email ? ['operation', 'email'] : ['operation'];
@@ -263,11 +264,21 @@ function buildResourceArgs(
 
   // Build the --params JSON object
   const gwsParams: Record<string, unknown> = { ...opDef.defaults };
+  const body: Record<string, unknown> = {};
 
   if (opDef.params) {
     for (const [paramName, paramDef] of Object.entries(opDef.params)) {
       const value = params[paramName];
       const targetKey = paramDef.maps_to ?? paramName;
+
+      if (paramDef.in === 'body') {
+        if (value !== undefined && value !== null) {
+          setPath(body, targetKey, paramDef.type === 'array' ? parseArray(paramName, value) : value);
+        } else if (paramDef.default !== undefined) {
+          setPath(body, targetKey, paramDef.default);
+        }
+        continue;
+      }
 
       if (value !== undefined && value !== null) {
         gwsParams[targetKey] = paramDef.max
@@ -287,8 +298,36 @@ function buildResourceArgs(
   if (Object.keys(gwsParams).length > 0) {
     args.push('--params', JSON.stringify(gwsParams));
   }
+  if (Object.keys(body).length > 0) {
+    args.push('--json', JSON.stringify(body));
+  }
 
   return args;
+}
+
+/** Set a value at a dotted path (e.g. "properties.title") in a request body. */
+function setPath(target: Record<string, unknown>, path: string, value: unknown): void {
+  const keys = path.split('.');
+  let node = target;
+  for (const key of keys.slice(0, -1)) {
+    if (typeof node[key] !== 'object' || node[key] === null) node[key] = {};
+    node = node[key] as Record<string, unknown>;
+  }
+  node[keys[keys.length - 1]] = value;
+}
+
+/** Accept an array param as an array or as a JSON string holding one. */
+function parseArray(name: string, value: unknown): unknown[] {
+  if (Array.isArray(value)) return value;
+  if (typeof value === 'string') {
+    try {
+      const parsed = JSON.parse(value);
+      if (Array.isArray(parsed)) return parsed;
+    } catch {
+      // fall through to the error below
+    }
+  }
+  throw new Error(`${name} must be a JSON array`);
 }
 
 /** Build args for gws helper calls: `gws service +helper --flag value ...` */
