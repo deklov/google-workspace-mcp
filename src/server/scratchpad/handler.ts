@@ -12,6 +12,7 @@ import {
   importEmail, importDoc, importSheet, importDriveFile, importMeet,
 } from './adapters/index.js';
 import { execute } from '../../executor/gws.js';
+import { evaluatePolicies } from '../../factory/safety.js';
 import { resolveWorkspacePath, verifyPathSafety } from '../../executor/workspace.js';
 import { lookupMimeType } from '../../services/gmail/mime.js';
 import type { HandlerResponse } from '../handler.js';
@@ -459,6 +460,18 @@ async function handleImport(params: Record<string, unknown>): Promise<HandlerRes
   }
 }
 
+/** The service and operation each send target is equivalent to, for safety policies. */
+const SEND_OPERATIONS: Record<string, [string, string]> = {
+  email: ['gmail', 'send'],
+  email_draft: ['gmail', 'draft'],
+  doc_create: ['docs', 'create'],
+  doc_write: ['docs', 'write'],
+  workspace: ['workspace', 'write'],
+  sheet_write: ['sheets', 'updateValues'],
+  calendar_event: ['calendar', 'create'],
+  task_create: ['tasks', 'create'],
+};
+
 async function handleSend(params: Record<string, unknown>): Promise<HandlerResponse> {
   const id = requireScratchpadId(params);
   if (!id) return scratchpadNotFound(params.scratchpadId as string);
@@ -468,6 +481,20 @@ async function handleSend(params: Record<string, unknown>): Promise<HandlerRespo
 
   const targetParams = (params.targetParams ?? {}) as Record<string, string>;
   const keep = params.keep !== false; // default true
+
+  // The send adapters call gws directly, so apply the safety policies here
+  // as for the equivalent manage_* operation.
+  const equivalent = SEND_OPERATIONS[target];
+  if (equivalent) {
+    const [service, operation] = equivalent;
+    const policy = evaluatePolicies([], { operation, params: targetParams, account: targetParams.email ?? '' }, service);
+    if (policy.action === 'block') {
+      return {
+        text: `**Blocked by safety policy:** ${policy.reason}`,
+        refs: { blocked: true, policy: policy.reason, error: true },
+      };
+    }
+  }
 
   let result: HandlerResponse;
 
