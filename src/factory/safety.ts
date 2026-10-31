@@ -99,6 +99,26 @@ export const noDelete: SafetyPolicy = {
 };
 
 /**
+ * No-share policy — blocks giving other people access to Drive files.
+ * Listing permissions and removing access are still allowed.
+ */
+export const noShare: SafetyPolicy = {
+  name: 'no-share',
+  description: 'Block sharing Drive files with other people',
+  applies: (service) => service === 'drive',
+  evaluate: (_args, ctx) => {
+    if (ctx.operation === 'share') {
+      return {
+        action: 'block',
+        reason: `Operation 'share' is blocked by no-share policy. ` +
+          `The agent cannot give other people access to files; the user can share them from Google Drive.`,
+      };
+    }
+    return { action: 'allow' };
+  },
+};
+
+/**
  * Classify an operation as read-only by name pattern.
  * Uses prefix/name matching so new operations are automatically classified
  * without maintaining a hardcoded list.

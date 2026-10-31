@@ -3,6 +3,7 @@ import {
   evaluatePolicies,
   draftOnlyEmail,
   noDelete,
+  noShare,
   readOnly,
   auditLog,
 } from '../../factory/safety.js';
@@ -79,6 +80,26 @@ describe('noDelete', () => {
 
   it('allows search', () => {
     expect(evaluatePolicies([], ctx('search'), 'drive').action).toBe('allow');
+  });
+});
+
+describe('noShare', () => {
+  beforeAll(() => configurePolicies([noShare]));
+  afterAll(() => configurePolicies([]));
+
+  it('blocks drive share', () => {
+    const result = evaluatePolicies([], ctx('share'), 'drive');
+    expect(result.action).toBe('block');
+    expect(result.reason).toContain('no-share');
+  });
+
+  it('allows listing permissions and unsharing', () => {
+    expect(evaluatePolicies([], ctx('permissions'), 'drive').action).toBe('allow');
+    expect(evaluatePolicies([], ctx('unshare'), 'drive').action).toBe('allow');
+  });
+
+  it('ignores other services', () => {
+    expect(evaluatePolicies([], ctx('share'), 'gmail').action).toBe('allow');
   });
 });
 

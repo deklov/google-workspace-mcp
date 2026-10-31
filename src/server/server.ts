@@ -18,6 +18,7 @@ import {
   getActivePolicies,
   draftOnlyEmail,
   noDelete,
+  noShare,
   readOnly,
   auditLog,
   type SafetyPolicy,
@@ -35,6 +36,7 @@ function initSafetyPolicies(): void {
   const policyMap: Record<string, SafetyPolicy> = {
     'draft-only-email': draftOnlyEmail,
     'no-delete': noDelete,
+    'no-share': noShare,
     'read-only': readOnly,
     'audit': auditLog,
   };
