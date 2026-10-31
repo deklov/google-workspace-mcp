@@ -647,8 +647,14 @@ services:
 
       create:
         type: action
-        description: "create a new empty spreadsheet"
+        description: "create a new spreadsheet"
         resource: spreadsheets.create
+        params:
+          title:
+            type: string
+            description: "Title of the new spreadsheet"
+            in: body
+            maps_to: properties.title
 
       read:
         type: detail
@@ -714,6 +720,29 @@ services:
             type: string
             description: "A1 notation range to write to"
             required: true
+          rows:
+            type: array
+            description: "Rows to write, each an array of cell values (e.g. [[\"Name\", \"Score\"], [\"Ada\", 10]]); formulas like \"=SUM(B2:B9)\" work"
+            in: body
+            maps_to: values
+            items:
+              type: array
+        defaults:
+          valueInputOption: USER_ENTERED
+
+      batchUpdate:
+        type: action
+        description: "apply Sheets API batchUpdate requests: add or rename sheets, format cells (bold, colours, number formats), resize columns, freeze rows, add charts, merge cells"
+        resource: spreadsheets.batchUpdate
+        params:
+          spreadsheetId:
+            type: string
+            description: "Spreadsheet ID"
+            required: true
+          requests:
+            type: array
+            description: "Sheets API batchUpdate requests, e.g. [{\"repeatCell\": {...}}, {\"addSheet\": {\"properties\": {\"title\": \"Scores\"}}}]. Get sheetIds from get."
+            in: body
 
   # ========================================================================
   # Docs
@@ -740,6 +769,11 @@ services:
         type: action
         description: "create a new blank document"
         resource: documents.create
+        params:
+          title:
+            type: string
+            description: "Title of the new document"
+            in: body
 
       write:
         type: action
@@ -757,6 +791,65 @@ services:
         cli_args:
           documentId: "--document"
           text: "--text"
+
+      batchUpdate:
+        type: action
+        description: "apply Docs API batchUpdate requests: insert or delete text, headings and paragraph styles, bold/italic/colours, bullet lists, tables, images, page breaks. Indices come from get."
+        resource: documents.batchUpdate
+        params:
+          documentId:
+            type: string
+            description: "Document ID"
+            required: true
+          requests:
+            type: array
+            description: "Docs API batchUpdate requests, e.g. [{\"insertText\": {\"endOfSegmentLocation\": {}, \"text\": \"Hello\\n\"}}, {\"updateParagraphStyle\": {...}}]. Requests run in order; work from the end of the document backwards so earlier indices stay valid."
+            in: body
+
+  # ========================================================================
+  # Slides
+  # ========================================================================
+
+  slides:
+    tool_name: manage_slides
+    description: "Read, create and edit Google Slides presentations."
+    requires_email: true
+    gws_service: slides
+    operations:
+
+      get:
+        type: detail
+        description: "get a presentation: its slides, their object IDs and text"
+        resource: presentations.get
+        params:
+          presentationId:
+            type: string
+            description: "Presentation ID"
+            required: true
+
+      create:
+        type: action
+        description: "create a new presentation (it starts with one title slide)"
+        resource: presentations.create
+        params:
+          title:
+            type: string
+            description: "Title of the new presentation"
+            in: body
+
+      batchUpdate:
+        type: action
+        description: "apply Slides API batchUpdate requests: add slides (createSlide with a predefinedLayout such as TITLE_AND_BODY), insert or replace text, add shapes, images and tables, set colours and fonts, delete or reorder slides"
+        resource: presentations.batchUpdate
+        params:
+          presentationId:
+            type: string
+            description: "Presentation ID"
+            required: true
+          requests:
+            type: array
+            description: "Slides API batchUpdate requests, e.g. [{\"createSlide\": {\"objectId\": \"slide2\", \"slideLayoutReference\": {\"predefinedLayout\": \"TITLE_AND_BODY\"}, \"placeholderIdMappings\": [...]}}, {\"insertText\": {\"objectId\": \"title2\", \"text\": \"Hi\"}}]. Object IDs you choose must be 5 to 50 characters."
+            in: body
 
   # ========================================================================
   # Tasks
